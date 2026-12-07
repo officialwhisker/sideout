@@ -7,6 +7,7 @@
   },
   "devDependencies": {
     "@capacitor/android": "^6.0.0",
+    "@capacitor/assets": "^3.0.5",
     "@capacitor/cli": "^6.0.0",
     "@capacitor/core": "^6.0.0",
     "electron": "^31.0.0",
@@ -15,7 +16,10 @@
   "build": {
     "appId": "com.sideout.volleyball",
     "productName": "SideOut",
-    "files": ["index.html", "electron.js"],
-    "win": { "target": "portable" }
+    "files": ["index.html", "electron.js", "icon.png"],
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    }
   }
 }
