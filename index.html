@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SideOut</title>
+  <style>
+    :root {
+      --bg: #fdf2f8;
+      --court: #f3e8ff;
+      --line: #9333ea;
+      --accent: #ec4899;
+      --text: #3b0764;
+    }
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body {
+      margin: 0; padding: 16px; background: var(--bg); color: var(--text);
+      display: flex; flex-direction: column; align-items: center;
+    }
+    header {
+      width: 100%; max-width: 420px; display: flex;
+      justify-content: space-between; align-items: center; margin-bottom: 12px;
+    }
+    h1 { margin: 0; font-size: 1.6rem; color: var(--accent); }
+    .theme-bar { display: flex; gap: 6px; align-items: center; }
+    .swatch {
+      width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff;
+      cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+    .court {
+      width: 100%; max-width: 420px; background: var(--court);
+      border: 4px solid var(--line); border-radius: 12px; overflow: hidden;
+    }
+    .net {
+      background: var(--line); color: #fff; text-align: center;
+      padding: 6px; font-weight: bold; letter-spacing: 2px; font-size: 0.85rem;
+    }
+    .grid {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(2, 110px);
+    }
+    .zone {
+      border: 1.5px solid var(--line); padding: 8px; display: flex;
+      flex-direction: column; justify-content: space-between; align-items: center;
+      position: relative;
+    }
+    .zone-label { font-size: 0.7rem; font-weight: bold; opacity: 0.7; align-self: flex-start; }
+    .serve-badge {
+      background: var(--accent); color: #fff; font-size: 0.65rem;
+      padding: 2px 6px; border-radius: 99px; position: absolute; top: 6px; right: 6px;
+    }
+    .zone input {
+      width: 90%; text-align: center; border: none; background: rgba(255,255,255,0.75);
+      border-radius: 8px; padding: 8px 4px; font-weight: bold; color: var(--text); font-size: 0.95rem;
+    }
+    .controls {
+      width: 100%; max-width: 420px; margin-top: 14px; display: flex; gap: 10px;
+    }
+    button {
+      flex: 1; padding: 14px; border: none; border-radius: 12px;
+      background: var(--accent); color: #fff; font-size: 1rem; font-weight: bold;
+      cursor: pointer; box-shadow: 0 4px 10px rgba(0,0,0,0.12);
+    }
+    button.secondary { background: var(--line); }
+    .bench {
+      width: 100%; max-width: 420px; margin-top: 16px; background: rgba(255,255,255,0.65);
+      padding: 12px; border-radius: 12px; border: 2px dashed var(--line);
+    }
+    .bench-list { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .bench-chip {
+      background: #fff; border: 2px solid var(--accent); padding: 6px 12px;
+      border-radius: 99px; font-weight: bold; cursor: pointer; font-size: 0.85rem;
+    }
+    .bench-chip.selected { background: var(--accent); color: #fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🏐 SideOut</h1>
+    <div class="theme-bar">
+      <div class="swatch" style="background:#ec4899" onclick="setTheme('#fdf2f8','#f3e8ff','#9333ea','#ec4899','#3b0764')"></div>
+      <div class="swatch" style="background:#a855f7" onclick="setTheme('#faf5ff','#fce7f3','#db2777','#9333ea','#4a044e')"></div>
+      <input type="color" id="hexPicker" value="#ec4899" title="Custom Accent Hex" onchange="customHex(this.value)" />
+    </div>
+  </header>
+
+  <div class="court">
+    <div class="net">─── NET ───</div>
+    <div class="grid" id="courtGrid"></div>
+  </div>
+
+  <div class="controls">
+    <button onclick="rotateSideOut()">↻ SideOut (Rotate)</button>
+    <button class="secondary" onclick="resetLineup()">Reset</button>
+  </div>
+
+  <div class="bench">
+    <strong>Bench (Tap a bench player, then tap a court spot to sub)</strong>
+    <div class="bench-list" id="benchList"></div>
+  </div>
+
+  <script>
+    // Court visual order: Top row (Front: Z4, Z3, Z2), Bottom row (Back: Z5, Z6, Z1)
+    const visualSlots = [4, 3, 2, 5, 6, 1];
+    let roster = JSON.parse(localStorage.getItem('sideout_roster')) || {
+      1: "Player 1", 2: "Player 2", 3: "Player 3",
+      4: "Player 4", 5: "Player 5", 6: "Player 6"
+    };
+    let bench = JSON.parse(localStorage.getItem('sideout_bench')) || ["Libero", "Sub 1", "Sub 2"];
+    let selectedBenchIdx = null;
+
+    function save() {
+      localStorage.setItem('sideout_roster', JSON.stringify(roster));
+      localStorage.setItem('sideout_bench', JSON.stringify(bench));
+    }
+
+    function render() {
+      const grid = document.getElementById('courtGrid');
+      grid.innerHTML = '';
+      visualSlots.forEach(zone => {
+        const div = document.createElement('div');
+        div.className = 'zone';
+        div.onclick = (e) => {
+          if (e.target.tagName !== 'INPUT' && selectedBenchIdx !== null) {
+            const temp = roster[zone];
+            roster[zone] = bench[selectedBenchIdx];
+            bench[selectedBenchIdx] = temp;
+            selectedBenchIdx = null;
+            save(); render();
+          }
+        };
+        div.innerHTML = `
+          <span class="zone-label">Zone ${zone}</span>
+          ${zone === 1 ? '<span class="serve-badge">SERVE</span>' : ''}
+          <input value="${roster[zone]}" onchange="roster[${zone}]=this.value; save();" />
+        `;
+        grid.appendChild(div);
+      });
+
+      const benchDiv = document.getElementById('benchList');
+      benchDiv.innerHTML = '';
+      bench.forEach((name, idx) => {
+        const chip = document.createElement('div');
+        chip.className = 'bench-chip' + (selectedBenchIdx === idx ? ' selected' : '');
+        chip.textContent = name;
+        chip.onclick = () => {
+          selectedBenchIdx = selectedBenchIdx === idx ? null : idx;
+          render();
+        };
+        benchDiv.appendChild(chip);
+      });
+    }
+
+    function rotateSideOut() {
+      // Clockwise rotation: Z2->Z1, Z1->Z6, Z6->Z5, Z5->Z4, Z4->Z3, Z3->Z2
+      const old = { ...roster };
+      roster[1] = old[2];
+      roster[6] = old[1];
+      roster[5] = old[6];
+      roster[4] = old[5];
+      roster[3] = old[4];
+      roster[2] = old[3];
+      save(); render();
+    }
+
+    function resetLineup() {
+      localStorage.clear();
+      location.reload();
+    }
+
+    function setTheme(bg, court, line, accent, text) {
+      const r = document.documentElement.style;
+      r.setProperty('--bg', bg); r.setProperty('--court', court);
+      r.setProperty('--line', line); r.setProperty('--accent', accent);
+      r.setProperty('--text', text);
+    }
+
+    function customHex(hex) {
+      document.documentElement.style.setProperty('--accent', hex);
+    }
+
+    render();
+  </script>
+</body>
+</html>
