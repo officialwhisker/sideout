@@ -14,6 +14,18 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Resize icon to exact 512x512 PNG for Electron
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $src = [System.Drawing.Image]::FromFile("$PWD\icon.png")
+          $bmp = New-Object System.Drawing.Bitmap(512, 512)
+          $g = [System.Drawing.Graphics]::FromImage($bmp)
+          $g.DrawImage($src, 0, 0, 512, 512)
+          $g.Dispose()
+          $src.Dispose()
+          $bmp.Save("$PWD\icon.png", [System.Drawing.Imaging.ImageFormat]::Png)
+          $bmp.Dispose()
       - run: npm run dist-win
       - uses: actions/upload-artifact@v4
         with:
@@ -33,10 +45,12 @@ jobs:
           java-version: '17'
       - run: |
           npm install
-          mkdir -p www
+          mkdir -p www assets
           cp index.html www/
+          cp icon.png assets/icon.png
           npx cap init "SideOut" "com.sideout.volleyball" --web-dir www
           npx cap add android
+          npx capacitor-assets generate --android
           cd android && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4
         with:
